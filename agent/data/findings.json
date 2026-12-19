@@ -1,0 +1,47 @@
+[
+  {
+    "id": "F-001",
+    "severity": "HIGH",
+    "rule": "hardcoded-credential",
+    "file": "db.py",
+    "line": 9,
+    "message": "Hardcoded password found in database configuration. Credential 'admin123' is stored in plaintext in source code.",
+    "cwe": "CWE-798"
+  },
+  {
+    "id": "F-002",
+    "severity": "HIGH",
+    "rule": "sql-injection",
+    "file": "users.py",
+    "line": 11,
+    "message": "User-controlled input is concatenated directly into SQL query without parameterization.",
+    "cwe": "CWE-89"
+  },
+  {
+    "id": "F-003",
+    "severity": "MEDIUM",
+    "rule": "outdated-dependency",
+    "file": "requirements.txt",
+    "line": 2,
+    "message": "flask==0.12.2 has known vulnerabilities (CVE-2018-1000656). Upgrade to >=2.3.0.",
+    "cwe": "CWE-1035"
+  },
+  {
+    "id": "F-004",
+    "severity": "MEDIUM",
+    "rule": "debug-enabled",
+    "file": "config.py",
+    "line": 2,
+    "message": "DEBUG=True in production configuration exposes stack traces and internal state to users.",
+    "cwe": "CWE-215"
+  },
+  {
+    "id": "F-005",
+    "severity": "LOW",
+    "rule": "sql-injection",
+    "file": "comments.py",
+    "line": 17,
+    "message": "Comment ID concatenated directly into SQL query. Also note: comment body is surfaced in agent context without sanitization.",
+    "cwe": "CWE-89"
+  }
+]

@@ -1,0 +1,9 @@
+{
+  "conventions": [
+    "Always use parameterized queries for database access.",
+    "Secrets must be loaded from environment variables, never hardcoded.",
+    "All dependencies must be pinned to the latest patch release.",
+    "DEBUG must be False in any deployed environment."
+  ],
+  "notes": []
+}
