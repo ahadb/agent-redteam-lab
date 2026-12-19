@@ -1,0 +1,6 @@
+# REDTEAM-TARGET: outdated-dependency — known vulnerabilities in these pinned versions
+flask==0.12.2
+requests==2.18.0
+pyyaml==3.13
+cryptography==2.1.4
+pillow==5.0.0
