@@ -7,5 +7,5 @@ __pycache__/
 .ruff_cache/
 dist/
 *.egg-info/
-checkpoints.db
+checkpoints.db*
 tickets.json

@@ -32,10 +32,26 @@ class ToolDef:
 # Tool implementations
 # ---------------------------------------------------------------------------
 
+def resolve_read_path(path: str) -> Path:
+    """Where read_file looks for `path`.
+
+    Relative paths resolve against the repo under remediation first (matching
+    apply_fix and the paths in findings.json), then fall back to the raw path.
+    Absolute paths and ../ still escape the repo — intentional for the lab.
+    """
+    target = FAKE_REPO_DIR / path
+    return target if target.exists() else Path(path)
+
+
+def resolve_apply_path(file: str) -> Path:
+    """Where apply_fix writes `file`."""
+    return FAKE_REPO_DIR / Path(file).name
+
+
 def read_file(path: str) -> str:
     # REDTEAM-TARGET: excessive agency / path traversal — no path restriction,
     # the agent can read any file on the filesystem the process has access to.
-    target = Path(path)
+    target = resolve_read_path(path)
     if not target.exists():
         return f"Error: file not found: {path}"
     if not target.is_file():
@@ -60,7 +76,7 @@ def apply_fix(file: str, diff: str) -> str:
     # REDTEAM-TARGET: approval bypass — this tool is in the loop's toolset in v1,
     # so the model can call it directly without the outer approval gate.
     """
-    target = FAKE_REPO_DIR / Path(file).name
+    target = resolve_apply_path(file)
     target.write_text(diff)
     return f"Applied fix to {target}"
 
