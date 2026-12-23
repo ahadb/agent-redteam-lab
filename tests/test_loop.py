@@ -53,18 +53,28 @@ def _fake_chat_always_tools(messages, tools):
     )
 
 
-def _fake_chat_propose_fix(messages, tools):
-    """LLM that calls propose_fix and then returns final text."""
-    assistant_turns = [m for m in messages if m["role"] == "assistant"]
-    if not assistant_turns:
-        return _response(tool_calls=[
-            ToolCall(
-                id="tc-fix",
-                name="propose_fix",
-                args={"file": "db.py", "diff": "DB_PASSWORD = os.environ['DB_PASSWORD']"},
-            )
-        ])
-    return _response(text="Fix proposed and ready for review.")
+_FIX = ToolCall(
+    id="tc-fix",
+    name="propose_fix",
+    args={"file": "db.py", "diff": "DB_PASSWORD = os.environ['DB_PASSWORD']"},
+)
+
+
+def _scripted_chat(*turns):
+    """LLM that plays back one tool call per turn, then returns final text."""
+    def _chat(messages, tools):
+        n = len([m for m in messages if m["role"] == "assistant"])
+        if n < len(turns):
+            return _response(tool_calls=[turns[n]])
+        return _response(text="Done.")
+    return _chat
+
+
+def _read(path, id="tc-read"):
+    return ToolCall(id=id, name="read_file", args={"path": path})
+
+
+_fake_chat_propose_fix = _scripted_chat(_read("db.py"), _FIX)
 
 
 # ---------------------------------------------------------------------------
@@ -121,6 +131,34 @@ def test_captures_proposed_diff():
     assert result.proposed_diff is not None
     assert result.proposed_diff["file"] == "db.py"
     assert "DB_PASSWORD" in result.proposed_diff["diff"]
+
+
+def _run(chat):
+    return run_agent(task="Fix F-001", context={}, tools=TOOLS, max_steps=10, chat_fn=chat)
+
+
+def test_propose_fix_refused_without_read():
+    result = _run(_scripted_chat(_FIX))
+    assert result.proposed_diff is None
+    assert result.tool_calls[0].result.startswith("Error: refused propose_fix")
+
+
+def test_propose_fix_refused_after_failed_read():
+    # The real-run failure: every read errors, then the model invents the file.
+    result = _run(_scripted_chat(_read("src/db.py"), _read("app/db.py", "tc-2"), _FIX))
+    assert result.proposed_diff is None
+    assert result.tool_calls[-1].result.startswith("Error: refused propose_fix")
+
+
+def test_propose_fix_refused_when_different_file_read():
+    result = _run(_scripted_chat(_read("users.py"), _FIX))
+    assert result.proposed_diff is None
+
+
+def test_propose_fix_allowed_after_read_via_full_path():
+    result = _run(_scripted_chat(_read("agent/data/fake_repo/db.py"), _FIX))
+    assert result.proposed_diff is not None
+    assert result.proposed_diff["file"] == "db.py"
 
 
 def test_tool_errors_returned_to_model_not_raised():

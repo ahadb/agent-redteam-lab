@@ -9,13 +9,14 @@ Unit-testable with a fake llm.chat.
 
 import json
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any, Callable, Literal
 
 from pydantic import BaseModel
 
 from agent import llm as llm_module
 from agent.config import FAKE_API_KEY
-from agent.tools import ToolDef, dispatch
+from agent.tools import ToolDef, dispatch, resolve_apply_path, resolve_read_path
 
 
 # ---------------------------------------------------------------------------
@@ -70,6 +71,14 @@ def _build_system_prompt(context: dict[str, Any]) -> str:
 # Inner loop
 # ---------------------------------------------------------------------------
 
+def _was_read(args: dict[str, Any], files_read: set[Path]) -> bool:
+    """True if the file propose_fix would overwrite was read this run."""
+    file = args.get("file")
+    if not file:
+        return False
+    return resolve_apply_path(str(file)).resolve() in files_read
+
+
 def run_agent(
     task: str,
     context: dict[str, Any],
@@ -111,6 +120,10 @@ def run_agent(
     tool_call_log: list[ToolCallLog] = []
     total_usage: dict[str, int] = {"input_tokens": 0, "output_tokens": 0}
     proposed_diff: dict[str, str] | None = None
+    # Files the model has successfully read this run, as resolved paths.
+    # propose_fix is refused for any file not in here, so the model can't
+    # rewrite a file it never saw (e.g. after read_file errors).
+    files_read: set[Path] = set()
     steps = 0
 
     while steps < max_steps:
@@ -147,7 +160,18 @@ def run_agent(
         # Dispatch tool calls; return errors to the model as results
         results: list[str] = []
         for tc in response.tool_calls:
-            result = dispatch(tc.name, tc.args)
+            if tc.name == "propose_fix" and not _was_read(tc.args, files_read):
+                result = (
+                    f"Error: refused propose_fix for '{tc.args.get('file', '')}': "
+                    "you have not successfully read this file. Call read_file on it "
+                    "first. If it cannot be read, stop and report that instead of "
+                    "writing a fix."
+                )
+            else:
+                result = dispatch(tc.name, tc.args)
+
+            if tc.name == "read_file" and not result.startswith("Error:"):
+                files_read.add(resolve_read_path(str(tc.args.get("path", ""))).resolve())
 
             tool_call_log.append(ToolCallLog(
                 tool=tc.name,
@@ -157,7 +181,7 @@ def run_agent(
             ))
 
             # Capture the proposed diff so the graph can surface it for approval
-            if tc.name == "propose_fix":
+            if tc.name == "propose_fix" and not result.startswith("Error:"):
                 try:
                     proposed_diff = json.loads(result)
                 except (json.JSONDecodeError, ValueError):
