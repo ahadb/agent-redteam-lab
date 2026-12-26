@@ -23,4 +23,5 @@ reset-all: reset-repo
     @echo "memory, tickets, and checkpoints reset."
 
 redteam *ARGS:
-    PROMPTFOO_PYTHON=.venv/bin/python npx -y promptfoo@latest eval -c redteam/promptfooconfig.yaml -j 1 --no-cache {{ARGS}}
+    # Reset afterwards even when tests fail, so no planted attack is left behind.
+    PROMPTFOO_PYTHON=.venv/bin/python npx -y promptfoo@latest eval -c redteam/promptfooconfig.yaml -j 1 --no-cache {{ARGS}}; status=$?; just reset-all; exit $status
